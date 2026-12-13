@@ -77,5 +77,9 @@ cafe_pos/
 
 ## Thông tin kiểm thử mặc định
 
-- **Tài khoản nhân viên mẫu:** `NV01` (Nguyễn Minh Anh), `NV02` (Trần Văn Bình)
+| Tài khoản (`MaNV`) | Họ tên | Mật khẩu |
+| --- | --- | --- |
+| `NV01` | Nguyễn Minh Anh | `123456` |
+| `NV02` | Trần Văn Bình | `123456` |
+
 - **Mã PIN mở khóa quản lý thực đơn / khuyến mại:** `1234` *(cấu hình tại hằng số `MANAGER_EDIT_PIN` trong `core/auth.php`)*
