@@ -49,9 +49,8 @@ function validate_promo_input(array $input): array {
     $giaTriGiam  = filter_var($input['GiaTriGiam'] ?? null, FILTER_VALIDATE_FLOAT);
     $donToiThieu = filter_var($input['DonToiThieu'] ?? 0, FILTER_VALIDATE_FLOAT);
     $giamToiDa   = filter_var($input['GiamToiDa'] ?? 0, FILTER_VALIDATE_FLOAT);
-    $thoiGianMo  = normalize_promo_datetime((string)($input['ThoiGianMo'] ?? ''));
+    $thoiGianMo   = normalize_promo_datetime((string)($input['ThoiGianMo'] ?? ''));
     $thoiGianDong = normalize_promo_datetime((string)($input['ThoiGianDong'] ?? ''));
-    $trangThai   = trim($input['TrangThai'] ?? 'HoatDong');
 
     if ($maKM === '' || $tenKM === '') {
         json_response(false, 'Mã khuyến mại và tên khuyến mại không được để trống.', [], 400);
@@ -83,9 +82,6 @@ function validate_promo_input(array $input): array {
     if (strtotime($thoiGianDong) <= strtotime($thoiGianMo)) {
         json_response(false, 'Thời gian đóng phải lớn hơn thời gian mở.', [], 400);
     }
-    if (!in_array($trangThai, ['HoatDong', 'Ngung'], true)) {
-        json_response(false, 'Trạng thái khuyến mại không hợp lệ.', [], 400);
-    }
 
     return [
         'MaKM'         => $maKM,
@@ -96,7 +92,6 @@ function validate_promo_input(array $input): array {
         'GiamToiDa'    => $giamToiDa,
         'ThoiGianMo'   => $thoiGianMo,
         'ThoiGianDong' => $thoiGianDong,
-        'TrangThai'    => $trangThai,
     ];
 }
 
@@ -104,7 +99,7 @@ switch ($method) {
     case 'GET':
         if (isset($_GET['all']) && $_GET['all'] === '1') {
             $all = db_fetch_all(
-                "SELECT * FROM khuyenmai ORDER BY TrangThai ASC, ThoiGianDong DESC, MaKM ASC"
+                "SELECT * FROM khuyenmai ORDER BY ThoiGianDong DESC, MaKM ASC"
             );
             json_response(true, '', ['data' => $all]);
         }
@@ -115,7 +110,7 @@ switch ($method) {
         if ($code !== '') {
             $km = db_fetch_one(
                 "SELECT * FROM khuyenmai
-                 WHERE MaKM = ? AND TrangThai = 'HoatDong'
+                 WHERE MaKM = ?
                    AND NOW() BETWEEN ThoiGianMo AND ThoiGianDong",
                 [$code]
             );
@@ -139,8 +134,7 @@ switch ($method) {
 
         $list = db_fetch_all(
             "SELECT * FROM khuyenmai
-             WHERE TrangThai = 'HoatDong'
-               AND NOW() BETWEEN ThoiGianMo AND ThoiGianDong
+             WHERE NOW() BETWEEN ThoiGianMo AND ThoiGianDong
              ORDER BY DonToiThieu ASC"
         );
         json_response(true, '', ['data' => $list]);
@@ -156,8 +150,8 @@ switch ($method) {
         try {
             db_execute(
                 "INSERT INTO khuyenmai
-                 (MaKM, TenKM, HinhThucGiam, GiaTriGiam, DonToiThieu, GiamToiDa, ThoiGianMo, ThoiGianDong, TrangThai)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                 (MaKM, TenKM, HinhThucGiam, GiaTriGiam, DonToiThieu, GiamToiDa, ThoiGianMo, ThoiGianDong)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     $data['MaKM'],
                     $data['TenKM'],
@@ -167,7 +161,6 @@ switch ($method) {
                     $data['GiamToiDa'],
                     $data['ThoiGianMo'],
                     $data['ThoiGianDong'],
-                    $data['TrangThai'],
                 ]
             );
             json_response(true, "Thêm khuyến mại {$data['MaKM']} thành công.", ['MaKM' => $data['MaKM']], 201);
@@ -188,7 +181,7 @@ switch ($method) {
             db_execute(
                 "UPDATE khuyenmai
                  SET TenKM = ?, HinhThucGiam = ?, GiaTriGiam = ?, DonToiThieu = ?, GiamToiDa = ?,
-                     ThoiGianMo = ?, ThoiGianDong = ?, TrangThai = ?
+                     ThoiGianMo = ?, ThoiGianDong = ?
                  WHERE MaKM = ?",
                 [
                     $data['TenKM'],
@@ -198,7 +191,6 @@ switch ($method) {
                     $data['GiamToiDa'],
                     $data['ThoiGianMo'],
                     $data['ThoiGianDong'],
-                    $data['TrangThai'],
                     $data['MaKM'],
                 ]
             );
@@ -207,23 +199,6 @@ switch ($method) {
             error_log("Promotion UPDATE Error: " . $e->getMessage());
             json_response(false, 'Lỗi khi cập nhật khuyến mại.', [], 500);
         }
-
-    case 'PATCH':
-        require_manager_unlocked(true);
-        $input     = get_json_input();
-        $maKM      = strtoupper(trim($input['MaKM'] ?? ''));
-        $trangThai = trim($input['TrangThai'] ?? '');
-
-        if ($maKM === '' || !in_array($trangThai, ['HoatDong', 'Ngung'], true)) {
-            json_response(false, 'Thiếu MaKM hoặc TrangThai không hợp lệ.', [], 400);
-        }
-        if (!db_fetch_one("SELECT MaKM FROM khuyenmai WHERE MaKM = ?", [$maKM])) {
-            json_response(false, 'Không tìm thấy khuyến mại.', [], 404);
-        }
-
-        db_execute("UPDATE khuyenmai SET TrangThai = ? WHERE MaKM = ?", [$trangThai, $maKM]);
-        $label = $trangThai === 'HoatDong' ? 'Đang hoạt động' : 'Ngừng áp dụng';
-        json_response(true, "Đã chuyển khuyến mại {$maKM} sang {$label}.");
 
     case 'DELETE':
         require_manager_unlocked(true);
@@ -244,7 +219,7 @@ switch ($method) {
             if (str_contains($e->getMessage(), 'foreign key constraint fails')) {
                 json_response(
                     false,
-                    'Không thể xóa: khuyến mại đã được áp dụng trong hóa đơn. Hãy chuyển trạng thái sang Ngừng áp dụng.',
+                    'Không thể xóa: khuyến mại đã được áp dụng trong hóa đơn. Hãy chỉnh Thời gian đóng về quá khứ nếu muốn kết thúc sớm.',
                     [],
                     409
                 );

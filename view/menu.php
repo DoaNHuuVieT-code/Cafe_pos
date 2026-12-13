@@ -273,18 +273,9 @@ tr.row-changed{animation:rowGlow 2.4s ease forwards}
     <form id="promoForm">
       <div id="promoModalErr" class="alert"></div>
       <input type="hidden" id="promoMode" value="create">
-      <div class="grid-2">
-        <div class="field">
-          <label>Mã khuyến mại</label>
-          <input type="text" id="fMaKM" required maxlength="30" placeholder="VD: KM20">
-        </div>
-        <div class="field">
-          <label>Trạng thái</label>
-          <select id="fTrangThaiKM">
-            <option value="HoatDong">Đang hoạt động</option>
-            <option value="Ngung">Ngừng áp dụng</option>
-          </select>
-        </div>
+      <div class="field">
+        <label>Mã khuyến mại</label>
+        <input type="text" id="fMaKM" required maxlength="30" placeholder="VD: KM20">
       </div>
       <div class="field">
         <label>Tên khuyến mại</label>
@@ -918,19 +909,23 @@ function renderPromos() {
     $('promoBody').innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">Chưa có chương trình khuyến mại nào.</td></tr>';
     return;
   }
+  const nowTs = Date.now();
   $('promoBody').innerHTML = state.promos.map(p => {
-    const isOn = p.TrangThai === 'HoatDong';
-    const st = isOn
-      ? '<span class="badge badge-on">Hoạt động</span>'
-      : '<span class="badge badge-off">Ngừng</span>';
+    const startTs = new Date(String(p.ThoiGianMo).replace(' ', 'T')).getTime();
+    const endTs   = new Date(String(p.ThoiGianDong).replace(' ', 'T')).getTime();
+    let st;
+    if (nowTs < startTs) {
+      st = '<span class="badge" style="background:rgba(200,168,107,.15);color:var(--gold)">Sắp diễn ra</span>';
+    } else if (nowTs > endTs) {
+      st = '<span class="badge badge-off">Đã hết hạn</span>';
+    } else {
+      st = '<span class="badge badge-on">Đang áp dụng</span>';
+    }
     const valStr = p.HinhThucGiam === 'PhanTram'
       ? `<strong>${Number(p.GiaTriGiam)}%</strong>${Number(p.GiamToiDa) > 0 ? `<div style="font-size:11px;color:var(--text-muted)">Tối đa ${fmt(p.GiamToiDa)}</div>` : ''}`
       : `<strong>${fmt(p.GiaTriGiam)}</strong>`;
     const actions = isUnlocked
-      ? `${isOn
-            ? `<button class="btn btn-sm btn-red" onclick="togglePromoStatus('${esc(p.MaKM)}','Ngung')">Ngừng</button>`
-            : `<button class="btn btn-sm btn-green" onclick="togglePromoStatus('${esc(p.MaKM)}','HoatDong')">Kích hoạt</button>`}
-         <button class="btn btn-sm" onclick="editPromo('${esc(p.MaKM)}')">Sửa</button>
+      ? `<button class="btn btn-sm" onclick="editPromo('${esc(p.MaKM)}')">Sửa</button>
          <button class="btn btn-sm btn-red" onclick="delPromo('${esc(p.MaKM)}')">Xóa</button>`
       : '<span style="color:var(--text-muted);font-size:11.5px">Cần PIN quản lý</span>';
     return `
@@ -958,7 +953,6 @@ function buildPromoModal(p = null) {
   $('fGiaTriGiam').value = p ? Number(p.GiaTriGiam) : 10;
   $('fDonToiThieu').value = p ? Number(p.DonToiThieu) : 0;
   $('fGiamToiDa').value = p ? Number(p.GiamToiDa) : 0;
-  $('fTrangThaiKM').value = p ? p.TrangThai : 'HoatDong';
 
   const now = new Date();
   const nextMonth = new Date(now.getTime() + 30 * 86400000);
@@ -975,8 +969,7 @@ function buildPromoModal(p = null) {
     DonToiThieu: Number(p.DonToiThieu),
     GiamToiDa: Number(p.GiamToiDa),
     ThoiGianMo: toDatetimeLocal(p.ThoiGianMo),
-    ThoiGianDong: toDatetimeLocal(p.ThoiGianDong),
-    TrangThai: p.TrangThai
+    ThoiGianDong: toDatetimeLocal(p.ThoiGianDong)
   } : null;
 
   updatePromoTypeUI();
@@ -985,21 +978,6 @@ function buildPromoModal(p = null) {
 
 $('btnNewPromo').onclick = () => buildPromoModal(null);
 window.editPromo = ma => buildPromoModal(state.promos.find(x => x.MaKM === ma));
-
-window.togglePromoStatus = async (ma, trangThai) => {
-  const r = await fetch('../api/promotion.php', {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ MaKM: ma, TrangThai: trangThai })
-  });
-  const j = await r.json();
-  showAlert(j.message, j.success);
-  if (j.success) {
-    await loadAll();
-    const row = document.querySelector(`#promoBody tr[data-makm="${CSS.escape(ma)}"]`);
-    if (row) row.classList.add('row-changed');
-  }
-};
 
 window.delPromo = async ma => {
   if (!confirm(`Xóa khuyến mại ${ma}?`)) return;
@@ -1023,8 +1001,7 @@ $('promoForm').onsubmit = e => {
     DonToiThieu: Number($('fDonToiThieu').value || 0),
     GiamToiDa: isPct ? Number($('fGiamToiDa').value || 0) : giaTri,
     ThoiGianMo: $('fThoiGianMo').value,
-    ThoiGianDong: $('fThoiGianDong').value,
-    TrangThai: $('fTrangThaiKM').value
+    ThoiGianDong: $('fThoiGianDong').value
   };
 
   if (payload.ThoiGianDong <= payload.ThoiGianMo) {
@@ -1045,7 +1022,6 @@ $('promoForm').onsubmit = e => {
     if (isPct && payload.GiamToiDa !== origPromo.GiamToiDa) diffs.push(`Giảm tối đa: ${fmt(origPromo.GiamToiDa)} → <strong>${fmt(payload.GiamToiDa)}</strong>`);
     if (payload.ThoiGianMo !== origPromo.ThoiGianMo) diffs.push(`Thời gian mở: ${origPromo.ThoiGianMo} → <strong>${payload.ThoiGianMo}</strong>`);
     if (payload.ThoiGianDong !== origPromo.ThoiGianDong) diffs.push(`Thời gian đóng: ${origPromo.ThoiGianDong} → <strong>${payload.ThoiGianDong}</strong>`);
-    if (payload.TrangThai !== origPromo.TrangThai) diffs.push(`Trạng thái: ${origPromo.TrangThai} → <strong>${payload.TrangThai}</strong>`);
     if (!diffs.length) return showModalErr('promoModalErr', 'Chưa có thay đổi nào để lưu.');
   }
 

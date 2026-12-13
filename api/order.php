@@ -210,8 +210,7 @@ switch ($method) {
             $soTienGiam = 0.0;
             $activePromos = $pdo->query(
                 "SELECT * FROM khuyenmai
-                 WHERE TrangThai = 'HoatDong'
-                   AND NOW() BETWEEN ThoiGianMo AND ThoiGianDong"
+                 WHERE NOW() BETWEEN ThoiGianMo AND ThoiGianDong"
             )->fetchAll();
 
             foreach ($activePromos as $km) {

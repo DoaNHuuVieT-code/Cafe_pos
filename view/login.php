@@ -121,7 +121,7 @@ function login_redirect_if_authenticated(): void {
  */
 function login_get_active_staff(): array {
     return db_fetch_all(
-        "SELECT MaNV, TenNV FROM nhanvien WHERE TrangThai = 'DangLam' ORDER BY MaNV"
+        "SELECT MaNV, TenNV FROM nhanvien ORDER BY MaNV"
     );
 }
 
@@ -163,7 +163,7 @@ function login_authenticate(string $maNV, string $matKhau): array {
     }
 
     $nv = db_fetch_one(
-        "SELECT MaNV, TenNV, MatKhau, TrangThai FROM nhanvien WHERE MaNV = ?",
+        "SELECT MaNV, TenNV, MatKhau FROM nhanvien WHERE MaNV = ?",
         [$maNV]
     );
 
@@ -182,15 +182,6 @@ function login_authenticate(string $maNV, string $matKhau): array {
             'error'   => $msg,
             'user'    => null,
             'attempt' => $newState,
-        ];
-    }
-
-    if ($nv['TrangThai'] !== 'DangLam') {
-        return [
-            'success' => false,
-            'error'   => 'Tài khoản này đã ngừng hoạt động.',
-            'user'    => null,
-            'attempt' => $state,
         ];
     }
 

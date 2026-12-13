@@ -79,9 +79,9 @@ switch ($method) {
                 json_response(false, 'Tiền đầu ca không hợp lệ.', [], 400);
             }
 
-            $nv = db_fetch_one("SELECT MaNV, TenNV FROM nhanvien WHERE MaNV = ? AND TrangThai = 'DangLam'", [$maNV]);
+            $nv = db_fetch_one("SELECT MaNV, TenNV FROM nhanvien WHERE MaNV = ?", [$maNV]);
             if (!$nv) {
-                json_response(false, 'Nhân viên không tồn tại hoặc đã ngừng hoạt động.', [], 404);
+                json_response(false, 'Nhân viên không tồn tại.', [], 404);
             }
 
             $newId = db_execute(
