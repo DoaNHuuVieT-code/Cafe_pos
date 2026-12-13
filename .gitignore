@@ -1,0 +1,15 @@
+# Database dumps (không push lên Git)
+*.sql
+
+# File nháp / sao lưu
+*_copy.php
+*.bak
+*.tmp
+*.log
+
+# Hệ điều hành & IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
