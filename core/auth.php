@@ -1,12 +1,10 @@
 <?php
 // core/auth.php — Quản lý Session, Đăng nhập, Ca làm việc và Mã PIN quản lý
+require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/query.php';
 require_once __DIR__ . '/support.php';
 
-// Mã PIN chủ quán để mở khóa chỉnh sửa thực đơn / giá / topping (không cần phân quyền tài khoản)
-if (!defined('MANAGER_EDIT_PIN')) {
-    define('MANAGER_EDIT_PIN', '1234');
-}
+date_default_timezone_set(APP_TIMEZONE);
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -119,14 +117,84 @@ function is_manager_unlocked(): bool {
 }
 
 /**
- * Xác thực mã PIN chủ quán và mở khóa chỉnh sửa trong phiên hiện tại
+ * Lấy trạng thái số lần nhập sai & khóa tạm thời của Mã PIN quản lý (lưu trong Session)
  */
-function unlock_manager_mode(string $pin): bool {
-    if (hash_equals((string)MANAGER_EDIT_PIN, trim($pin))) {
-        $_SESSION['manager_unlocked'] = true;
-        return true;
+function get_manager_pin_attempt_state(): array {
+    if (empty($_SESSION['manager_pin_attempts'])) {
+        return ['count' => 0, 'locked_until' => 0, 'remaining_lock' => 0, 'is_locked' => false];
     }
-    return false;
+    $rec         = $_SESSION['manager_pin_attempts'];
+    $count       = (int)($rec['count'] ?? 0);
+    $lockedUntil = (int)($rec['locked_until'] ?? 0);
+    $now         = time();
+
+    if ($lockedUntil > 0 && $now >= $lockedUntil) {
+        unset($_SESSION['manager_pin_attempts']);
+        return ['count' => 0, 'locked_until' => 0, 'remaining_lock' => 0, 'is_locked' => false];
+    }
+
+    $remaining = $lockedUntil > $now ? ($lockedUntil - $now) : 0;
+    return [
+        'count'          => $count,
+        'locked_until'   => $lockedUntil,
+        'remaining_lock' => $remaining,
+        'is_locked'      => $remaining > 0,
+    ];
+}
+
+/**
+ * Xác thực mã PIN chủ quán (so sánh với mã băm bcrypt) kèm giới hạn số lần nhập sai
+ * Trả về: ['success' => bool, 'message' => string, 'locked' => bool, 'remaining_lock' => int]
+ */
+function unlock_manager_mode(string $pin): array {
+    $state = get_manager_pin_attempt_state();
+    if ($state['is_locked']) {
+        $mins = intdiv($state['remaining_lock'], 60);
+        $secs = $state['remaining_lock'] % 60;
+        $wait = $mins > 0 ? "{$mins} phút {$secs} giây" : "{$secs} giây";
+        return [
+            'success'        => false,
+            'message'        => "Nhập sai mã PIN quá " . MANAGER_PIN_MAX_ATTEMPTS . " lần. Vui lòng thử lại sau {$wait}.",
+            'locked'         => true,
+            'remaining_lock' => $state['remaining_lock'],
+        ];
+    }
+
+    if (password_verify(trim($pin), (string)MANAGER_EDIT_PIN_HASH)) {
+        unset($_SESSION['manager_pin_attempts']);
+        $_SESSION['manager_unlocked'] = true;
+        return [
+            'success'        => true,
+            'message'        => 'Đã mở khóa chế độ chỉnh sửa thực đơn.',
+            'locked'         => false,
+            'remaining_lock' => 0,
+        ];
+    }
+
+    $count       = $state['count'] + 1;
+    $lockedUntil = $count >= MANAGER_PIN_MAX_ATTEMPTS ? (time() + MANAGER_PIN_LOCK_SECONDS) : 0;
+    $_SESSION['manager_pin_attempts'] = [
+        'count'        => $count,
+        'locked_until' => $lockedUntil,
+    ];
+
+    if ($lockedUntil > 0) {
+        $mins = intdiv(MANAGER_PIN_LOCK_SECONDS, 60);
+        return [
+            'success'        => false,
+            'message'        => "Bạn đã nhập sai mã PIN {$count}/" . MANAGER_PIN_MAX_ATTEMPTS . " lần. Tạm khóa thử PIN trong {$mins} phút.",
+            'locked'         => true,
+            'remaining_lock' => MANAGER_PIN_LOCK_SECONDS,
+        ];
+    }
+
+    $left = MANAGER_PIN_MAX_ATTEMPTS - $count;
+    return [
+        'success'        => false,
+        'message'        => "Mã PIN quản lý không đúng. (Sai {$count}/" . MANAGER_PIN_MAX_ATTEMPTS . " lần — còn {$left} lần thử)",
+        'locked'         => false,
+        'remaining_lock' => 0,
+    ];
 }
 
 /**

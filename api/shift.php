@@ -68,10 +68,6 @@ switch ($method) {
         $action = trim($input['action'] ?? 'open');
 
         if ($action === 'open') {
-            if (get_open_shift()) {
-                json_response(false, 'Hiện đang có ca chưa đóng. Vui lòng đóng ca hiện tại trước khi mở ca mới.', [], 409);
-            }
-
             $maNV      = $user['MaNV'];
             $tienDauCa = filter_var($input['TienDauCa'] ?? 0, FILTER_VALIDATE_FLOAT);
 
@@ -84,10 +80,37 @@ switch ($method) {
                 json_response(false, 'Nhân viên không tồn tại.', [], 404);
             }
 
-            $newId = db_execute(
-                "INSERT INTO calamviec (ThoiGianMo, TienDauCa, MaNV, TrangThai) VALUES (NOW(), ?, ?, 'DangMo')",
-                [$tienDauCa, $maNV]
-            );
+            $pdo = DB::connect();
+            try {
+                $pdo->beginTransaction();
+
+                // Khóa dòng ca đang mở trong Transaction (FOR UPDATE) kết hợp chỉ mục duy nhất uk_one_open_shift
+                $existing = $pdo->query(
+                    "SELECT MaCa FROM calamviec WHERE TrangThai = 'DangMo' FOR UPDATE"
+                )->fetch();
+                if ($existing) {
+                    $pdo->rollBack();
+                    json_response(false, 'Hiện đang có ca chưa đóng. Vui lòng đóng ca hiện tại trước khi mở ca mới.', [], 409);
+                }
+
+                $stmtIns = $pdo->prepare(
+                    "INSERT INTO calamviec (ThoiGianMo, TienDauCa, MaNV, TrangThai) VALUES (NOW(), ?, ?, 'DangMo')"
+                );
+                $stmtIns->execute([$tienDauCa, $maNV]);
+                $newId = (int)$pdo->lastInsertId();
+
+                $pdo->commit();
+            } catch (PDOException $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                // Mã lỗi 1062 (SQLSTATE 23000): vi phạm chỉ mục duy nhất uk_one_open_shift
+                if ($e->getCode() === '23000' || str_contains($e->getMessage(), 'uk_one_open_shift')) {
+                    json_response(false, 'Hiện đang có ca chưa đóng. Vui lòng đóng ca hiện tại trước khi mở ca mới.', [], 409);
+                }
+                error_log("Shift OPEN Error: " . $e->getMessage());
+                json_response(false, 'Lỗi hệ thống khi mở ca làm việc.', [], 500);
+            }
 
             $created = db_fetch_one(
                 "SELECT c.*, nv.TenNV FROM calamviec c JOIN nhanvien nv ON c.MaNV = nv.MaNV WHERE c.MaCa = ?",

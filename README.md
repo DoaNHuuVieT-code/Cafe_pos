@@ -41,6 +41,7 @@
 cafe_pos/
 ├── index.php                  # Điều hướng theo trạng thái đăng nhập và ca làm việc
 ├── config/
+│   ├── app.php                # Cấu hình múi giờ (Asia/Ho_Chi_Minh) & mã băm PIN quản lý
 │   └── database.php           # Kết nối PDO MySQL theo mẫu Singleton
 ├── core/
 │   ├── auth.php               # Quản lý session, khóa ca và Mã PIN quản lý
@@ -82,4 +83,4 @@ cafe_pos/
 | `NV01` | Nguyễn Minh Anh | `123456` |
 | `NV02` | Trần Văn Bình | `123456` |
 
-- **Mã PIN mở khóa quản lý thực đơn / khuyến mại:** `1234` *(cấu hình tại hằng số `MANAGER_EDIT_PIN` trong `core/auth.php`)*
+- **Mã PIN mở khóa quản lý thực đơn / khuyến mại:** `1234` *(lưu dạng mã băm bcrypt tại `MANAGER_EDIT_PIN_HASH` trong `config/app.php`, giới hạn tối đa 5 lần nhập sai)*

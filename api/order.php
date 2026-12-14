@@ -237,7 +237,6 @@ switch ($method) {
             // Xử lý thanh toán ngay hoặc lưu tạm (ChuaThanhToan)
             if ($action === 'pay') {
                 $trangThai = 'DaThanhToan';
-                $thoiDiemTT = date('Y-m-d H:i:s');
                 if ($phuongThuc === 'TienMat') {
                     if ($tienKhach === false || $tienKhach < $tienThanhToan) {
                         throw new RuntimeException('Tiền khách trả phải lớn hơn hoặc bằng số tiền cần thanh toán.');
@@ -249,19 +248,18 @@ switch ($method) {
                 }
             } else {
                 $trangThai  = 'ChuaThanhToan';
-                $thoiDiemTT = null;
                 $phuongThuc = null;
                 $tienKhach  = 0.0;
                 $tienThoi   = 0.0;
             }
 
+            $thoiDiemTTSql = ($action === 'pay') ? 'NOW()' : 'NULL';
             $stmtHd = $pdo->prepare(
                 "INSERT INTO hoadon
                  (ThoiDiemTao, ThoiDiemThanhToan, TrangThai, PhuongThuc, TienKhachTra, TienThoi, TongTienTruocGiam, TienThanhToan, MaCa, GhiChu)
-                 VALUES (NOW(), ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                 VALUES (NOW(), {$thoiDiemTTSql}, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             $stmtHd->execute([
-                $thoiDiemTT,
                 $trangThai,
                 $phuongThuc,
                 $tienKhach,

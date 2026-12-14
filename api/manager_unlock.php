@@ -23,11 +23,17 @@ if ($method === 'POST') {
         json_response(false, 'Vui lòng nhập mã PIN quản lý.', ['unlocked' => false], 400);
     }
 
-    if (!unlock_manager_mode($pin)) {
-        json_response(false, 'Mã PIN quản lý không đúng.', ['unlocked' => false], 401);
+    $res = unlock_manager_mode($pin);
+    if (!$res['success']) {
+        $code = $res['locked'] ? 429 : 401;
+        json_response(false, $res['message'], [
+            'unlocked'       => false,
+            'locked'         => $res['locked'],
+            'remaining_lock' => $res['remaining_lock'],
+        ], $code);
     }
 
-    json_response(true, 'Đã mở khóa chế độ chỉnh sửa thực đơn.', ['unlocked' => true]);
+    json_response(true, $res['message'], ['unlocked' => true]);
 }
 
 json_response(false, 'Phương thức không được hỗ trợ.', [], 405);
